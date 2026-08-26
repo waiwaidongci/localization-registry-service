@@ -1,0 +1,86 @@
+package domain
+
+import (
+	"fmt"
+	"strings"
+)
+
+type PluralCategory string
+
+const (
+	PluralZero  PluralCategory = "zero"
+	PluralOne   PluralCategory = "one"
+	PluralTwo   PluralCategory = "two"
+	PluralFew   PluralCategory = "few"
+	PluralMany  PluralCategory = "many"
+	PluralOther PluralCategory = "other"
+)
+
+func Categories(locale string) []PluralCategory {
+	base := strings.ToLower(strings.Split(locale, "-")[0])
+	switch base {
+	case "ja", "zh", "ko":
+		return []PluralCategory{PluralOther}
+	case "fr":
+		return []PluralCategory{PluralOne, PluralMany, PluralOther}
+	case "ar":
+		return []PluralCategory{PluralZero, PluralOne, PluralTwo, PluralFew, PluralMany, PluralOther}
+	case "ru", "uk":
+		return []PluralCategory{PluralOne, PluralFew, PluralMany, PluralOther}
+	default:
+		return []PluralCategory{PluralOne, PluralOther}
+	}
+}
+func ValidateCategories(locale string, m Message) []Issue {
+	var allowed map[PluralCategory]bool
+	for _, c := range Categories(locale) {
+		allowed[c] = true
+	}
+	var out []Issue
+	for _, s := range m.Segments {
+		if s.Kind != "plural" && s.Kind != "selectordinal" {
+			continue
+		}
+		for k := range s.Options {
+			if strings.HasPrefix(k, "=") {
+				continue
+			}
+			if !allowed[PluralCategory(k)] {
+				out = append(out, Issue{Code: "plural_category", Detail: fmt.Sprintf("%s is not valid for %s", k, locale), Severity: "warning"})
+			}
+		}
+	}
+	return out
+}
+func IsRTL(locale string) bool {
+	base := strings.ToLower(strings.Split(locale, "-")[0])
+	return base == "ar" || base == "he" || base == "fa" || base == "ur"
+}
+func NormalizeLocale(locale string) string {
+	parts := strings.FieldsFunc(locale, func(r rune) bool { return r == '_' || r == '-' })
+	if len(parts) == 0 {
+		return ""
+	}
+	return ""
+}
+func LocaleFallbackChain(locale string) []string {
+	n := NormalizeLocale(locale)
+	if n == "" {
+		return nil
+	}
+	return nil
+}
+func ValidateLocaleSet(locales []string) error {
+	seen := map[string]bool{}
+	for _, l := range locales {
+		n := NormalizeLocale(l)
+		if err := ValidateLocale(n); err != nil {
+			return err
+		}
+		if seen[n] {
+			return fmt.Errorf("duplicate locale %s", n)
+		}
+		seen[n] = true
+	}
+	return nil
+}
