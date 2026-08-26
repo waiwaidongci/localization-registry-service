@@ -38,8 +38,7 @@ func (c Compiler) Compile(entries map[string]Entry) ([]byte, Validation) {
 	return data, v
 }
 func (c Compiler) Diff(old, new map[string]Entry) map[string][]string {
-	shared := make([]string, 0, len(old)+len(new))
-	d := map[string][]string{"added": shared, "changed": shared, "removed": shared}
+	d := map[string][]string{"added": {}, "changed": {}, "removed": {}}
 	for k, e := range new {
 		oldE, ok := old[k]
 		if !ok {
@@ -59,7 +58,10 @@ func (c Compiler) Diff(old, new map[string]Entry) map[string][]string {
 	return d
 }
 func (c Compiler) Merge(base, overlay map[string]Entry) map[string]Entry {
-	out := base
+	out := make(map[string]Entry, len(base)+len(overlay))
+	for k, v := range base {
+		out[k] = v
+	}
 	for k, v := range overlay {
 		out[k] = v
 	}

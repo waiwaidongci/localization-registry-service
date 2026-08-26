@@ -46,11 +46,19 @@ func replaceFold(text, needle, repl string) string {
 	}
 	lower := strings.ToLower(text)
 	n := strings.ToLower(needle)
-	i := strings.Index(lower, n)
-	if i < 0 {
-		return text
+	var b strings.Builder
+	i := 0
+	for {
+		j := strings.Index(lower[i:], n)
+		if j < 0 {
+			b.WriteString(text[i:])
+			break
+		}
+		b.WriteString(text[i : i+j])
+		b.WriteString(repl)
+		i += j + len(n)
 	}
-	return text[:i] + repl
+	return b.String()
 }
 func ValidateGlossary(g Glossary, entries []Entry) []Issue {
 	var out []Issue
@@ -63,7 +71,10 @@ func ValidateGlossary(g Glossary, entries []Entry) []Issue {
 	return out
 }
 func MergeGlossaries(base, override Glossary) Glossary {
-	out := base
+	out := Glossary{Terms: map[string]Term{}, CaseSensitive: base.CaseSensitive}
+	for k, v := range base.Terms {
+		out.Terms[k] = v
+	}
 	for k, v := range override.Terms {
 		out.Terms[k] = v
 	}
