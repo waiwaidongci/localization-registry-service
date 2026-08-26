@@ -1,0 +1,7 @@
+server:
+  addr: ":8095"
+  read_timeout: "5s"
+  write_timeout: "5s"
+  shutdown_timeout: "10s"
+log:
+  level: "info"
