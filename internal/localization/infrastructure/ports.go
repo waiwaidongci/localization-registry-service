@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"time"
 )
 
 type Lock interface {
@@ -24,8 +25,11 @@ func (l *LocalLock) Acquire(ctx context.Context, key string) (func(), error) {
 			return func() { l.mu.Lock(); delete(l.held, key); l.mu.Unlock() }, nil
 		}
 		l.mu.Unlock()
+
 		select {
-		default:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(10 * time.Millisecond):
 		}
 	}
 }
@@ -33,7 +37,10 @@ func (l *LocalLock) Acquire(ctx context.Context, key string) (func(), error) {
 type HealthChecker interface{ Ping(context.Context) error }
 type StaticHealth struct{ Ready bool }
 
-func (h StaticHealth) Ping(context.Context) error {
+func (h StaticHealth) Ping(ctx context.Context) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 	if !h.Ready {
 		return errors.New("dependency not ready")
 	}
@@ -49,7 +56,10 @@ type AuditSink struct {
 	records []AuditRecord
 }
 
-func (a *AuditSink) Append(_ context.Context, r AuditRecord) error {
+func (a *AuditSink) Append(ctx context.Context, r AuditRecord) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 	a.mu.Lock()
 	a.records = append(a.records, r)
 	a.mu.Unlock()

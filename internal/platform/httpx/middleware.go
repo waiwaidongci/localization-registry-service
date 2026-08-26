@@ -1,6 +1,7 @@
 package httpx
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"time"
@@ -24,8 +25,8 @@ func (m Middleware) requestID(next http.Handler) http.Handler {
 			id = fmt.Sprintf("req-%d", time.Now().UnixNano())
 		}
 		w.Header().Set("X-Request-ID", id)
-		*r = *r.WithContext(WithRequestID(r.Context(), id))
-		next.ServeHTTP(w, r)
+		ctx := WithRequestID(r.Context(), id)
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 func (m Middleware) logging(next http.Handler) http.Handler {
@@ -33,7 +34,7 @@ func (m Middleware) logging(next http.Handler) http.Handler {
 		start := time.Now()
 		next.ServeHTTP(w, r)
 		if m.Logger != nil {
-			m.Logger.Info("http_request", map[string]any{"method": r.Method, "path": r.URL.Path, "duration_ms": time.Since(start).Milliseconds(), "request_id": RequestID(r)})
+			m.Logger.Info("http_request", map[string]any{"method": r.Method, "path": r.URL.Path, "duration_ms": time.Since(start).Milliseconds(), "request_id": ContextRequestID(r.Context())})
 		}
 		if m.Metrics != nil {
 			m.Metrics.Inc("http_requests_total")
@@ -41,7 +42,22 @@ func (m Middleware) logging(next http.Handler) http.Handler {
 	})
 }
 func (m Middleware) timeout(next http.Handler) http.Handler {
-	return http.TimeoutHandler(next, 10*time.Second, "request timeout")
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+		defer cancel()
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			next.ServeHTTP(w, r.WithContext(ctx))
+		}()
+		select {
+		case <-done:
+		case <-ctx.Done():
+			if ctx.Err() == context.DeadlineExceeded {
+				Error(w, r, 503, fmt.Errorf("request timeout"))
+			}
+		}
+	})
 }
 func (m Middleware) recoverer(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
