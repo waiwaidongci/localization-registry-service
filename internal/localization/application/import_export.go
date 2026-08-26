@@ -21,7 +21,7 @@ type ImportReport struct {
 func (s *Service) ImportJSON(ctx context.Context, id string, r io.Reader) (ImportReport, error) {
 	var raw map[string]string
 	if err := json.NewDecoder(r).Decode(&raw); err != nil {
-		return ImportReport{}, nil
+		return ImportReport{}, fmt.Errorf("decode import json: %w", err)
 	}
 	report := ImportReport{}
 	for key, text := range raw {
@@ -33,10 +33,14 @@ func (s *Service) ImportJSON(ctx context.Context, id string, r io.Reader) (Impor
 			report.Added++
 		}
 	}
+	if report.Rejected > 0 {
+		return report, fmt.Errorf("import rejected %d entries", report.Rejected)
+	}
 	return report, nil
 }
 func (s *Service) ImportProperties(ctx context.Context, id string, r io.Reader) (ImportReport, error) {
 	scan := bufio.NewScanner(r)
+	scan.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 	report := ImportReport{}
 	line := 0
 	for scan.Scan() {
@@ -58,15 +62,24 @@ func (s *Service) ImportProperties(ctx context.Context, id string, r io.Reader) 
 			report.Added++
 		}
 	}
+	if err := scan.Err(); err != nil {
+		return report, fmt.Errorf("scan import properties: %w", err)
+	}
+	if report.Rejected > 0 {
+		return report, fmt.Errorf("import rejected %d entries", report.Rejected)
+	}
 	return report, nil
 }
 func (s *Service) Export(ctx context.Context, id string, w io.Writer) error {
-	_, err := s.ReadContent(ctx, id)
+	r, err := s.ReadContent(ctx, id)
 	if err != nil {
 		return err
 	}
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
+	if err := enc.Encode(r.Content()); err != nil {
+		return fmt.Errorf("encode export: %w", err)
+	}
 	return nil
 }
 func ValidateImport(raw map[string]string) []string {

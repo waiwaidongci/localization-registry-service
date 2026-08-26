@@ -76,7 +76,7 @@ func (s *Service) Withdraw(ctx context.Context, id string) error {
 		return e
 	}
 	if r.Status != "published" {
-		return nil
+		return fmt.Errorf("cannot withdraw resource in %s state", r.Status)
 	}
 	r.Status = "withdrawn"
 	return s.repo.SaveResource(ctx, r)
@@ -90,7 +90,7 @@ func (s *Service) Rollback(ctx context.Context, id string, version int) error {
 	snapshot, ok := s.history[id][version]
 	s.historyMu.RUnlock()
 	if !ok {
-		return nil
+		return fmt.Errorf("version %d not found for resource %s", version, id)
 	}
 	r.Entries = map[string]domain.Entry{}
 	for key, entry := range snapshot {
