@@ -1,6 +1,8 @@
 package httpx
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"net/http"
 	"time"
@@ -21,7 +23,9 @@ func (m Middleware) requestID(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id := r.Header.Get("X-Request-ID")
 		if id == "" {
-			id = ""
+			b := make([]byte, 16)
+			_, _ = rand.Read(b)
+			id = hex.EncodeToString(b)
 		}
 		w.Header().Set("X-Request-ID", id)
 		*r = *r.WithContext(WithRequestID(r.Context(), id))
@@ -46,8 +50,8 @@ func (m Middleware) timeout(next http.Handler) http.Handler {
 func (m Middleware) recoverer(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
-			if recover() != nil {
-				Error(w, r, 200, fmt.Errorf("internal server error"))
+			if rec := recover(); rec != nil {
+				Error(w, r, 500, fmt.Errorf("internal server error"))
 			}
 		}()
 		next.ServeHTTP(w, r)
