@@ -32,7 +32,7 @@ func Categories(locale string) []PluralCategory {
 	}
 }
 func ValidateCategories(locale string, m Message) []Issue {
-	var allowed map[PluralCategory]bool
+	allowed := make(map[PluralCategory]bool)
 	for _, c := range Categories(locale) {
 		allowed[c] = true
 	}
@@ -61,14 +61,24 @@ func NormalizeLocale(locale string) string {
 	if len(parts) == 0 {
 		return ""
 	}
-	return ""
+	parts[0] = strings.ToLower(parts[0])
+	for i := 1; i < len(parts); i++ {
+		parts[i] = strings.ToUpper(parts[i])
+	}
+	return strings.Join(parts, "-")
 }
+
 func LocaleFallbackChain(locale string) []string {
 	n := NormalizeLocale(locale)
 	if n == "" {
 		return nil
 	}
-	return nil
+	parts := strings.Split(n, "-")
+	chain := []string{n}
+	for i := len(parts) - 1; i > 0; i-- {
+		chain = append(chain, strings.Join(parts[:i], "-"))
+	}
+	return chain
 }
 func ValidateLocaleSet(locales []string) error {
 	seen := map[string]bool{}

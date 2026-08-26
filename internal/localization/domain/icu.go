@@ -81,7 +81,7 @@ func parseSegment(body string) (Segment, error) {
 	return seg, nil
 }
 func parseOptions(s string) map[string]string {
-	var out map[string]string
+	out := make(map[string]string)
 	re := regexp.MustCompile(`([=A-Za-z0-9_-]+)\s*\{([^{}]*)\}`)
 	for _, m := range re.FindAllStringSubmatch(s, -1) {
 		out[m[1]] = m[2]
