@@ -1,0 +1,129 @@
+openapi: 3.0.3
+info:
+  title: Localization Registry API
+  version: 1.0.0
+servers:
+  - url: http://localhost:8095
+paths:
+  /healthz:
+    get:
+      operationId: health
+      responses: {'200': {description: Process is healthy}}
+  /readyz:
+    get:
+      operationId: readiness
+      responses:
+        '200': {description: Dependencies are ready}
+        '503': {description: A dependency is unavailable}
+  /metrics:
+    get:
+      operationId: metrics
+      responses: {'200': {description: Prometheus metrics}}
+  /v1/tenants:
+    post:
+      operationId: createTenant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateTenant'}
+      responses:
+        '201': {description: Tenant created}
+        '400': {$ref: '#/components/responses/BadRequest'}
+  /v1/resources:
+    post:
+      operationId: createResource
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateResource'}
+      responses:
+        '201': {description: Resource package created}
+        '400': {$ref: '#/components/responses/BadRequest'}
+  /v1/resources/{id}/entries:
+    parameters:
+      - {$ref: '#/components/parameters/ResourceID'}
+    post:
+      operationId: upsertEntry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Entry'}
+      responses:
+        '200': {description: Entry saved}
+        '400': {$ref: '#/components/responses/BadRequest'}
+  /v1/resources/{id}/compile:
+    parameters:
+      - {$ref: '#/components/parameters/ResourceID'}
+    post:
+      operationId: compileResource
+      responses:
+        '200': {description: Validation result}
+        '400': {$ref: '#/components/responses/BadRequest'}
+  /v1/resources/{id}/publish:
+    parameters:
+      - {$ref: '#/components/parameters/ResourceID'}
+    post:
+      operationId: publishResource
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: {channel: {type: string, default: stable}}
+      responses:
+        '200': {description: Release activated}
+        '400': {$ref: '#/components/responses/BadRequest'}
+  /v1/resources/{id}/content:
+    parameters:
+      - {$ref: '#/components/parameters/ResourceID'}
+      - name: If-None-Match
+        in: header
+        schema: {type: string}
+    get:
+      operationId: readPublishedContent
+      responses:
+        '200': {description: Published messages with an ETag header}
+        '304': {description: Resource has not changed}
+        '404': {description: Resource is not published}
+  /v1/resources/{id}:
+    get: {operationId: getResource, responses: {'200': {description: Resource detail}, '404': {description: Not found}}}
+    patch: {operationId: updateResource, requestBody: {required: true, content: {application/json: {schema: {type: object}}}}, responses: {'200': {description: Updated}, '400': {description: Invalid state}}}
+    delete: {operationId: deleteResource, responses: {'204': {description: Deleted}, '404': {description: Not found}}}
+  /v1/resources/{id}/entries/{key}:
+    delete: {operationId: deleteEntry, responses: {'204': {description: Deleted}, '400': {description: Invalid state}}}
+  /v1/resources/{id}/import:
+    post: {operationId: importJSON, requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: {type: string}}}}}, responses: {'200': {description: Import report}, '400': {description: Invalid import}}}
+  /v1/resources/{id}/export:
+    get: {operationId: exportJSON, responses: {'200': {description: Exported messages}, '400': {description: Resource not published}}}
+  /v1/resources/{id}/rollback:
+    post: {operationId: rollbackResource, requestBody: {required: true, content: {application/json: {schema: {type: object, required: [version], properties: {version: {type: integer}}}}}}, responses: {'200': {description: Rolled back}, '400': {description: Snapshot not found}}}
+components:
+  parameters:
+    ResourceID:
+      name: id
+      in: path
+      required: true
+      schema: {type: string}
+  responses:
+    BadRequest: {description: Request or state validation failed}
+  schemas:
+    CreateTenant:
+      type: object
+      required: [name]
+      properties: {name: {type: string}}
+    CreateResource:
+      type: object
+      required: [tenant_id, locale]
+      properties:
+        tenant_id: {type: string}
+        locale: {type: string, example: zh-CN}
+    Entry:
+      type: object
+      required: [key, template]
+      properties:
+        key: {type: string}
+        template: {type: string}
+        description: {type: string}
