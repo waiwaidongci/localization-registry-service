@@ -84,7 +84,7 @@ func (s *Service) CreateResource(ctx context.Context, tenant, locale string) (*d
 	if _, err := s.repo.GetTenant(ctx, tenant); err != nil {
 		return nil, fmt.Errorf("tenant: %w", err)
 	}
-	r := &domain.Resource{ID: s.id(), TenantID: tenant, Locale: locale, Version: 1, Status: "draft", Entries: map[string]domain.Entry{}, CreatedAt: s.now()}
+	r := &domain.Resource{ID: s.id(), TenantID: tenant, Locale: domain.NormalizeLocale(locale), Version: 1, Status: "draft", Entries: map[string]domain.Entry{}, CreatedAt: s.now()}
 	r.RecalculateETag()
 	if err := s.repo.CreateResource(ctx, r); err != nil {
 		return nil, fmt.Errorf("create resource: %w", err)

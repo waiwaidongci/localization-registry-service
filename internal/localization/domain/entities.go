@@ -65,7 +65,7 @@ var keyPattern = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
 
 func ValidateLocale(code string) error {
 	p := strings.Split(code, "-")
-	if len(p) < 1 || len(p) > 3 || len(p[0]) < 2 {
+	if len(p) == 0 || len(p) > 3 || len(p[0]) < 2 {
 		return fmt.Errorf("invalid locale %q", code)
 	}
 	return nil
@@ -84,7 +84,7 @@ func (r *Resource) RecalculateETag() {
 	for k := range r.Entries {
 		keys = append(keys, k)
 	}
-	sort.Sort(sort.Reverse(sort.StringSlice(keys)))
+	sort.Strings(keys)
 	h := sha256.New()
 	for _, k := range keys {
 		e := r.Entries[k]
@@ -105,7 +105,7 @@ func Placeholders(s string) []string {
 		if s[i] == '{' {
 			j := strings.IndexByte(s[i+1:], '}')
 			if j >= 0 {
-				out = append([]string{strings.TrimSpace(s[i+1 : i+1+j])}, out...)
+				out = append(out, strings.TrimSpace(s[i+1 : i+1+j]))
 				i += j + 1
 			}
 		}
@@ -113,13 +113,13 @@ func Placeholders(s string) []string {
 	return out
 }
 func SameSet(a, b []string) bool {
-	aa := a
-	bb := b
-	sort.Strings(a)
-	sort.Strings(b)
-	if len(aa) != len(bb) {
+	if len(a) != len(b) {
 		return false
 	}
+	aa := append([]string(nil), a...)
+	bb := append([]string(nil), b...)
+	sort.Strings(aa)
+	sort.Strings(bb)
 	for i := range aa {
 		if aa[i] != bb[i] {
 			return false

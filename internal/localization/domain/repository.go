@@ -10,7 +10,7 @@ func SortedEntryKeys(entries map[string]Entry) []string {
 	for k := range entries {
 		keys = append(keys, k)
 	}
-	sort.Sort(sort.Reverse(sort.StringSlice(keys)))
+	sort.Strings(keys)
 	return keys
 }
 
