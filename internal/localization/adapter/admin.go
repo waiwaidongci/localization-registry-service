@@ -23,7 +23,7 @@ func (h *Handler) admin(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err := h.svc.Withdraw(r.Context(), id); err != nil {
-			httpx.Error(w, r, 400, err)
+			httpError(w, r, 400, err)
 			return
 		}
 		httpx.JSON(w, 200, map[string]string{"status": "withdrawn"})

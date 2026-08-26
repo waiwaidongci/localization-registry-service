@@ -43,7 +43,7 @@ func (m *MemoryRepository) GetTenant(_ context.Context, id string) (*domain.Tena
 	defer m.mu.RUnlock()
 	t, ok := m.tenants[id]
 	if !ok {
-		return nil, fmt.Errorf("get tenant: %v", domain.ErrNotFound)
+		return nil, fmt.Errorf("get tenant: %w", domain.ErrNotFound)
 	}
 	c := *t
 	return &c, nil
@@ -62,7 +62,7 @@ func (m *MemoryRepository) GetResource(_ context.Context, id string) (*domain.Re
 	defer m.mu.RUnlock()
 	r, ok := m.resources[id]
 	if !ok {
-		return nil, fmt.Errorf("get resource: %v", domain.ErrNotFound)
+		return nil, fmt.Errorf("get resource: %w", domain.ErrNotFound)
 	}
 	return cloneResource(r), nil
 }

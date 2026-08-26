@@ -30,7 +30,7 @@ func NewService(r domain.Repository, s domain.ObjectStore, e domain.EventBus) *S
 func (s *Service) GetResource(ctx context.Context, id string) (*domain.Resource, error) {
 	r, err := s.repo.GetResource(ctx, id)
 	if err != nil {
-		return nil, fmt.Errorf("get resource: %v", err)
+		return nil, fmt.Errorf("get resource: %w", err)
 	}
 	return r, nil
 }
@@ -169,7 +169,7 @@ func (s *Service) Publish(ctx context.Context, id, channel string) (*domain.Rele
 	}
 	v, err := s.repo.LatestValidation(ctx, id)
 	if err != nil {
-		return nil, fmt.Errorf("validation check: %v", domain.ErrValidationRequired)
+		return nil, fmt.Errorf("validation check: %w", domain.ErrValidationRequired)
 	}
 	if !v.OK || v.Version != r.Version {
 		return nil, errors.New("latest validation did not pass for this resource version")

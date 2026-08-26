@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -14,6 +15,18 @@ import (
 )
 
 type Handler struct{ svc *application.Service }
+
+// httpError writes an appropriate HTTP error response for the given error.
+// If err wraps domain.ErrNotFound the status is forced to 404 regardless of
+// the fallback status provided by the caller, so that missing resources and
+// tenants are never misclassified as server errors.
+func httpError(w http.ResponseWriter, r *http.Request, fallback int, err error) {
+	if errors.Is(err, domain.ErrNotFound) || errors.Is(err, application.ErrNotFound) {
+		httpx.Error(w, r, http.StatusNotFound, err)
+		return
+	}
+	httpx.Error(w, r, fallback, err)
+}
 
 func NewHandler(s *application.Service) *Handler { return &Handler{svc: s} }
 func (h *Handler) Routes(mux *http.ServeMux) {
@@ -65,7 +78,7 @@ func (h *Handler) resources(w http.ResponseWriter, r *http.Request) {
 	}
 	x, err := h.svc.CreateResource(r.Context(), in.TenantID, in.Locale)
 	if err != nil {
-		httpx.Error(w, r, 400, err)
+		httpError(w, r, 400, err)
 		return
 	}
 	httpx.JSON(w, 201, x)
@@ -111,7 +124,7 @@ func (h *Handler) resource(w http.ResponseWriter, r *http.Request, id string) {
 	case "GET":
 		x, e := h.svc.GetResource(r.Context(), id)
 		if e != nil {
-			httpx.Error(w, r, 500, e)
+			httpError(w, r, 500, e)
 			return
 		}
 		httpx.JSON(w, 200, x)
@@ -125,13 +138,13 @@ func (h *Handler) resource(w http.ResponseWriter, r *http.Request, id string) {
 		}
 		x, e := h.svc.UpdateResource(r.Context(), id, in.Locale)
 		if e != nil {
-			httpx.Error(w, r, 400, e)
+			httpError(w, r, 400, e)
 			return
 		}
 		httpx.JSON(w, 200, x)
 	case "DELETE":
 		if e := h.svc.DeleteResource(r.Context(), id); e != nil {
-			httpx.Error(w, r, 404, e)
+			httpError(w, r, 404, e)
 			return
 		}
 		w.WriteHeader(204)
@@ -143,7 +156,7 @@ func (h *Handler) entry(w http.ResponseWriter, r *http.Request, id string) {
 	if r.Method == "GET" {
 		x, e := h.svc.GetResource(r.Context(), id)
 		if e != nil {
-			httpx.Error(w, r, 404, e)
+			httpError(w, r, 404, e)
 			return
 		}
 		items := make([]domain.Entry, 0, len(x.Entries))
@@ -164,7 +177,7 @@ func (h *Handler) entry(w http.ResponseWriter, r *http.Request, id string) {
 	}
 	x, err := h.svc.UpsertEntry(r.Context(), id, e)
 	if err != nil {
-		httpx.Error(w, r, 400, err)
+		httpError(w, r, 400, err)
 		return
 	}
 	httpx.JSON(w, 200, x)
@@ -175,7 +188,7 @@ func (h *Handler) entryDelete(w http.ResponseWriter, r *http.Request, id, key st
 		return
 	}
 	if e := h.svc.DeleteEntry(r.Context(), id, key); e != nil {
-		httpx.Error(w, r, 400, e)
+		httpError(w, r, 400, e)
 		return
 	}
 	w.WriteHeader(204)
@@ -187,7 +200,7 @@ func (h *Handler) importJSON(w http.ResponseWriter, r *http.Request, id string) 
 	}
 	report, e := h.svc.ImportJSON(r.Context(), id, r.Body)
 	if e != nil {
-		httpx.Error(w, r, 400, e)
+		httpError(w, r, 400, e)
 		return
 	}
 	httpx.JSON(w, 200, report)
@@ -199,7 +212,7 @@ func (h *Handler) exportJSON(w http.ResponseWriter, r *http.Request, id string) 
 	}
 	w.Header().Set("Content-Type", "application/json")
 	if e := h.svc.Export(r.Context(), id, w); e != nil {
-		httpx.Error(w, r, 400, e)
+		httpError(w, r, 400, e)
 	}
 }
 func (h *Handler) rollback(w http.ResponseWriter, r *http.Request, id string) {
@@ -215,7 +228,7 @@ func (h *Handler) rollback(w http.ResponseWriter, r *http.Request, id string) {
 		return
 	}
 	if e := h.svc.Rollback(r.Context(), id, in.Version); e != nil {
-		httpx.Error(w, r, 400, e)
+		httpError(w, r, 400, e)
 		return
 	}
 	x, _ := h.svc.GetResource(r.Context(), id)
@@ -228,7 +241,7 @@ func (h *Handler) compile(w http.ResponseWriter, r *http.Request, id string) {
 	}
 	v, err := h.svc.Compile(r.Context(), id)
 	if err != nil {
-		httpx.Error(w, r, 400, err)
+		httpError(w, r, 400, err)
 		return
 	}
 	httpx.JSON(w, 200, v)
@@ -244,7 +257,7 @@ func (h *Handler) publish(w http.ResponseWriter, r *http.Request, id string) {
 	_ = httpx.Decode(r, &in)
 	rel, err := h.svc.Publish(r.Context(), id, in.Channel)
 	if err != nil {
-		httpx.Error(w, r, 400, err)
+		httpError(w, r, 400, err)
 		return
 	}
 	httpx.JSON(w, 200, rel)
@@ -256,7 +269,7 @@ func (h *Handler) content(w http.ResponseWriter, r *http.Request, id string) {
 	}
 	res, err := h.svc.ReadContent(r.Context(), id)
 	if err != nil {
-		httpx.Error(w, r, 404, err)
+		httpError(w, r, 404, err)
 		return
 	}
 	etag := res.ETag
