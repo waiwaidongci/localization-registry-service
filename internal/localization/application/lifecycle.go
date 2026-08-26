@@ -79,7 +79,11 @@ func (s *Service) Withdraw(ctx context.Context, id string) error {
 		return errors.New("only published resources can be withdrawn")
 	}
 	r.Status = "withdrawn"
-	return s.repo.SaveResource(ctx, r)
+	if err := s.repo.SaveResource(ctx, r); err != nil {
+		return err
+	}
+	_ = s.events.Publish(ctx, "resource.withdrawn", r)
+	return nil
 }
 func (s *Service) Rollback(ctx context.Context, id string, version int) error {
 	r, e := s.repo.GetResource(ctx, id)

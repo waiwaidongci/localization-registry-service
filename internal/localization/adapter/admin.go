@@ -26,7 +26,8 @@ func (h *Handler) admin(w http.ResponseWriter, r *http.Request) {
 			httpx.Error(w, r, 400, err)
 			return
 		}
-		httpx.JSON(w, 200, map[string]string{"status": "published"})
+		r2, _ := h.svc.GetResource(r.Context(), id)
+		httpx.JSON(w, 200, map[string]string{"status": r2.Status})
 	case "info":
 		if r.Method != "GET" {
 			httpx.Error(w, r, 405, fmt.Errorf("method not allowed"))

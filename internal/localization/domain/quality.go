@@ -36,6 +36,9 @@ func QualityLabel(q Quality) string {
 	if q.Completeness >= .99 && q.PlaceholderScore >= .99 && q.GlossaryHits == 0 {
 		return "excellent"
 	}
+	if q.Completeness >= .8 && q.PlaceholderScore >= .8 {
+		return "acceptable"
+	}
 	return "needs_review"
 }
 func NormalizeText(s string) string { return strings.Join(strings.Fields(s), " ") }

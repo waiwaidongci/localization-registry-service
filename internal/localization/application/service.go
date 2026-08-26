@@ -153,6 +153,11 @@ func (s *Service) Compile(ctx context.Context, id string) (*domain.Validation, e
 	if err := s.repo.SaveValidation(ctx, v); err != nil {
 		return nil, fmt.Errorf("save validation: %w", err)
 	}
+	if v.OK {
+		_ = s.events.Publish(ctx, "resource.validated", r)
+	} else {
+		_ = s.events.Publish(ctx, "resource.validation_failed", r)
+	}
 	return v, nil
 }
 func (s *Service) Publish(ctx context.Context, id, channel string) (*domain.Release, error) {
