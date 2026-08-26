@@ -30,7 +30,10 @@ func (s *Service) BatchUpsert(ctx context.Context, id string, entries []domain.E
 func (s *Service) CompileMany(ctx context.Context, ids []string) []domain.Validation {
 	out := make([]domain.Validation, 0, len(ids))
 	for _, id := range ids {
-		if v, err := s.Compile(context.Background(), id); err == nil {
+		if ctx.Err() != nil {
+			break
+		}
+		if v, err := s.Compile(ctx, id); err == nil {
 			out = append(out, *v)
 		}
 	}
@@ -48,6 +51,9 @@ func ParallelCompile(ctx context.Context, s *Service, ids []string, workers int)
 		go func() {
 			defer wg.Done()
 			for id := range jobs {
+				if ctx.Err() != nil {
+					return
+				}
 				if v, e := s.Compile(ctx, id); e == nil {
 					out <- *v
 				}
@@ -56,7 +62,14 @@ func ParallelCompile(ctx context.Context, s *Service, ids []string, workers int)
 	}
 	go func() {
 		for _, id := range ids {
-			jobs <- id
+			select {
+			case <-ctx.Done():
+				close(jobs)
+				wg.Wait()
+				close(out)
+				return
+			case jobs <- id:
+			}
 		}
 		close(jobs)
 		wg.Wait()

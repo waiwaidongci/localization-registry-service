@@ -34,6 +34,8 @@ func (w *Worker) Start(ctx context.Context) {
 			select {
 			case <-w.done:
 				return
+			case <-ctx.Done():
+				return
 			case j := <-w.queue:
 				w.handle(ctx, j)
 			}
@@ -52,7 +54,7 @@ func (w *Worker) Enqueue(j Job) bool {
 func (w *Worker) handle(ctx context.Context, j Job) {
 	switch j.Kind {
 	case "compile":
-		_, _ = w.svc.Compile(context.Background(), j.ResourceID)
+		_, _ = w.svc.Compile(ctx, j.ResourceID)
 	case "publish":
 		_, _ = w.svc.Publish(ctx, j.ResourceID, "stable")
 	}

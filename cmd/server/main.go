@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
-	"time"
 
 	"github.com/ali/go-0821/localization-registry-service/internal/config"
 	"github.com/ali/go-0821/localization-registry-service/internal/localization/adapter"
@@ -22,6 +21,10 @@ func main() {
 	log := logging.New(cfg.LogLevel)
 	repo := infrastructure.NewMemoryRepository()
 	svc := application.NewService(repo, infrastructure.NewMemoryStore(), infrastructure.NewMemoryBus())
+	worker := application.NewWorker(svc, 64)
+	rootCtx, rootCancel := context.WithCancel(context.Background())
+	defer rootCancel()
+	worker.Start(rootCtx)
 	mux := http.NewServeMux()
 	metrics := httpx.NewMetrics()
 	h := adapter.NewHandler(svc)
@@ -47,9 +50,10 @@ func main() {
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
 	<-sig
+	rootCancel()
 	ctx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
 	defer cancel()
 	_ = server.Shutdown(ctx)
-	time.Sleep(10 * time.Millisecond)
+	worker.Stop()
 	log.Info("server_stopped", nil)
 }
